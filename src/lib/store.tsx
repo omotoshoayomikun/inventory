@@ -3,9 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ProductType, SaleType, StockMovementType, SaleItemType, ILoading, SalesItem } from "./types";
 import { UseGetApi, UsePostApi, UsePutApi } from "../config/Action";
-import { readSessionPayload } from "../config/session";
+import { deleteSession, readSessionPayload, SessionPayload } from "../config/session";
 import { RestockDialogProps } from "../components/RestockDialog";
 import { CartLine } from "../app/(main)/sales/page";
+import { AxiosErrorResponse, handleCatchError } from "../config/utils";
+import { useRouter } from "next/navigation";
 
 
 
@@ -26,21 +28,26 @@ type StoreCtx = {
   loading: ILoading;
   sales: SaleType[];
   cart: CartLine[];
+  userInfo: SessionPayload | null;
   setCart: React.Dispatch<React.SetStateAction<CartLine[]>>;
   addToCart: (p: ProductType, unit: "piece" | "crate") => void;
   addProduct: (p: Omit<ProductType, "_id" | "created_at" | "is_active">) => Promise<{ message: any; success: any; data: any; } | { message: any; success: any; data?: undefined; } | undefined>;
   updateProduct: (patch: Omit<ProductType, "created_at" | "is_active">) => Promise<{ message: any; success: any; data: any; } | { message: any; success: any; data?: undefined; } | undefined>;
   restockProduct: (restock: RestockDialogProps) => Promise<{ message: any; success: any; data: any; } | { message: any; success: any; data?: undefined; } | undefined>;
   recordSale: (input: { customer_name: string | null; payment_method: string; notes: string | null; items: SalesItem }) => Promise<{ message: any; success: any; data: any; } | { message: any; success: any; data?: undefined; } | undefined>;
+  logoutUser: () => void;
 };
 
 const Ctx = createContext<StoreCtx | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   // const [state, setState] = useState<State>(() => loadInitial());
+
+  const router = useRouter();
+
   const [products, setProducts] = useState<ProductType[] | null>(null);
   const [sales, setSales] = useState<SaleType[] | null>(null);
-  const [user_id, setUser_id] = useState<string | null>(null);
+  const [userInfo, setUserInfo] = useState<SessionPayload | null>(null);
   const [loading, setLoading] = useState<ILoading>({ product: false, sales: false, restock: false, recordSale: false });
   const [updates, setUpdates] = useState({ product: false, sales: false });
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -48,7 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const getUserInfo = async () => {
       const response = await readSessionPayload();
-      setUser_id(response?.id ?? null);
+      setUserInfo(response);
     }
 
     getUserInfo();
@@ -91,7 +98,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const response = await UsePostApi("api/product", {
       ...p,
-      user_id,
+      user_id: userInfo?.id,
     });
 
     setLoading(s => ({ ...s, product: false }));
@@ -109,7 +116,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLoading(s => ({ ...s, product: true }));
 
     const response = await UsePutApi("api/product", {
-      user_id,
+      user_id: userInfo?.id,
       ...patch,
     });
 
@@ -128,7 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLoading(s => ({ ...s, restock: true }));
 
     const response = await UsePutApi("api/product/restock", {
-      user_id,
+      user_id: userInfo?.id,
       ...restock,
     });
 
@@ -193,10 +200,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   };
 
+
+  const logoutUser = async () => {
+
+    try {
+      await deleteSession()
+      router.push("/")
+
+    } catch (err: unknown) {
+      handleCatchError(err as AxiosErrorResponse)
+    } finally {
+      setLoading((prev) => ({ ...prev, login: false }));
+    }
+  }
+
   const value = useMemo<StoreCtx>(() => ({
-    products, sales: sales ?? [],
-    addProduct, updateProduct, restockProduct, recordSale, loading, cart, setCart, addToCart
-  }), [products, addProduct, updateProduct, restockProduct, recordSale, loading, sales, cart]);
+    products, sales: sales ?? [], userInfo,
+    addProduct, updateProduct, restockProduct, recordSale, loading, cart, setCart, addToCart, logoutUser
+  }), [products, addProduct, updateProduct, restockProduct, recordSale, loading, sales, userInfo, cart, logoutUser]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

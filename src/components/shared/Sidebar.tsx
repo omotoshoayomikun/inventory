@@ -7,6 +7,7 @@ import { Button } from "@/src/components/ui/button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NavItem } from '@/src/lib/types';
+import { useStore } from '@/src/lib/store';
 
 
 const nav: NavItem[] = [
@@ -16,17 +17,17 @@ const nav: NavItem[] = [
     { to: "/inventory", label: "Inventory", icon: Package },
 ];
 
+
 export const Sidebar = () => {
+    const { logoutUser, userInfo } = useStore();
 
-
-    const router = useRouter();
     const pathname = usePathname() ?? "/";
 
     return (
         <>
             <header className="md:hidden flex items-center justify-between p-4 border-b">
-                <div className="flex items-center gap-2"><Boxes className="size-5 text-primary" /><span className="font-bold">CrateFlow</span></div>
-                <Button variant="ghost" size="sm" onClick={() => router.push("/auth")}><LogOut className="size-4" /></Button>
+                <div className="flex items-center gap-2"><Boxes className="size-5 text-primary" /><span className="font-bold">Mummy Dara Store</span></div>
+                <Button variant="ghost" size="sm" onClick={logoutUser}><LogOut className="size-4" /></Button>
             </header>
             <nav className="md:hidden flex overflow-x-auto border-b bg-card">
                 {nav.map(n => {
@@ -48,8 +49,8 @@ export const Sidebar = () => {
 
 export const SidebarDesktop = () => {
 
+    const { logoutUser, userInfo } = useStore();
 
-    const router = useRouter();
     const pathname = usePathname() ?? "/";
     return (
         <>
@@ -59,7 +60,7 @@ export const SidebarDesktop = () => {
                         <Boxes className="size-5" />
                     </div>
                     <div>
-                        <div className="font-bold tracking-tight">CrateFlow</div>
+                        <div className="font-bold tracking-tight">Mummy Dara Store</div>
                         <div className="text-[11px] text-sidebar-foreground/60">Drinks Inventory</div>
                     </div>
                 </div>
@@ -84,15 +85,15 @@ export const SidebarDesktop = () => {
                     <div className="flex items-center gap-3 mb-3">
                         <div className="size-9 rounded-full bg-sidebar-accent grid place-items-center"><UserIcon className="size-4" /></div>
                         <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium truncate">Demo User</div>
-                            <div className="text-[11px] text-sidebar-foreground/60 truncate">demo@crateflow.app</div>
+                            <div className="text-sm font-medium truncate">{userInfo?.fullname ?? "Demo User"}</div>
+                            <div className="text-[11px] text-sidebar-foreground/60 truncate">{userInfo?.username ?? "mummydara.app"}</div>
                         </div>
                     </div>
                     <Button
                         variant="outline"
                         size="sm"
                         className="w-full bg-transparent border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent"
-                        onClick={() => router.push("/auth")}
+                        onClick={logoutUser}
                     >
                         <LogOut className="size-4 mr-2" /> Sign out
                     </Button>
